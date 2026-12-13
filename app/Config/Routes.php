@@ -3,7 +3,8 @@
 use CodeIgniter\Router\RouteCollection;
 
 /** @var RouteCollection $routes */
-$routes->get('/', 'Home::index');
+$routes->get('/', 'ProductPage::index');
+$routes->get('produk', 'ProductPage::index');
 
 $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function ($routes) {
     $routes->post('products/batch-prices', 'Products::getBatchPrices');
@@ -20,9 +21,5 @@ $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function ($
 $routes->get('token-manager', 'TokenManager::index');
 $routes->post('token-manager/generate', 'TokenManager::generate');
 
-//path untuk ke halaman utama menampilkan produk
-$routes->get('produk', 'ProductPage::index');
-
-//path untuk ke bagian cari resep
 $routes->get('bikin-makan', 'BikinMakan::index');
 $routes->get('bikin-makan/cari', 'BikinMakan::cari');

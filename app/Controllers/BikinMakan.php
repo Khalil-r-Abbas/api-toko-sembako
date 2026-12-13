@@ -15,7 +15,10 @@ class BikinMakan extends BaseController
             ->orderBy('name', 'ASC')
             ->findAll();
 
-        return view('recipes/index', ['products' => $products]);
+        return view('recipes/index', [
+            'products' => $products,
+            'recipes'  => (new RecipeService())->all(),
+        ]);
     }
 
     // GET /bikin-makan/cari?names[]=Telur&names[]=Nasi

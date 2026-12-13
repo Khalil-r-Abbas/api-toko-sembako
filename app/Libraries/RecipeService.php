@@ -3,10 +3,7 @@
 namespace App\Libraries;
 
 /**
- * Sumber resep. Saat ini memakai data dummy (all()).
- * Ketika API resep siap, cukup ganti isi all() dengan pemanggilan API
- * (atau ganti findByProducts() bila API sudah melakukan pencocokan sendiri).
- * Format keluaran ke view tetap sama.
+ * Resep contoh dan pencocokan bahan dengan produk di katalog.
  */
 class RecipeService
 {
@@ -58,11 +55,25 @@ class RecipeService
 
     private function norm(string $s): string
     {
-        return mb_strtolower(trim(preg_replace('/\s+/', ' ', $s)));
+        $name = mb_strtolower(trim(preg_replace('/\s+/', ' ', $s)));
+        $name = preg_replace('/\s+\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l)$/', '', $name);
+
+        // Hanya padankan varian bahan masak yang dipakai resep contoh.
+        return match ($name) {
+            'garam dapur' => 'garam',
+            'telur ayam kiloan', 'telur ayam' => 'telur',
+            'bawang merah segar' => 'bawang merah',
+            'bawang putih segar' => 'bawang putih',
+            'tomat merah segar' => 'tomat',
+            'cabai keriting merah', 'cabai merah besar', 'cabai rawit merah', 'cabai rawit hijau' => 'cabai',
+            'daging ayam broiler segar', 'filet dada ayam' => 'ayam',
+            'mie instan goreng' => 'mie instan',
+            'tempe kedelai daun (biji)', 'tempe kedelai plastik (biji)' => 'tempe',
+            default => $name,
+        };
     }
 
-    /** DUMMY: nama bahan harus sama dengan nama produk di database (tidak peka huruf besar/kecil). */
-    private function all(): array
+    public function all(): array
     {
         return [
             [
