@@ -31,21 +31,12 @@ class AuthFilter implements FilterInterface
             // BATASAN UNTUK APLIKASI RESEP
             if ($role === 'resep') {
                 $path = $request->getPath();
-                $method = $request->getMethod();
-                
-                // DAFTAR RUTE YANG DIIZINKAN (Ganti sesuai nama API-mu)
-                $allowedRoutes = ['api/products', 'api/products/price'];
-                $isAllowed = false;
-                
-                foreach ($allowedRoutes as $route) {
-                    // Jika mengakses awalan URL yang diizinkan dan method GET
-                    if (strpos($path, $route) === 0 && strtolower($method) === 'get') {
-                        $isAllowed = true;
-                        break;
-                    }
-                }
+                $method = strtoupper($request->getMethod());
+                $readProducts = $method === 'GET'
+                    && ($path === 'api/products' || str_starts_with($path, 'api/products/'));
+                $batchPrices = $method === 'POST' && $path === 'api/products/batch-prices';
 
-                if (!$isAllowed) {
+                if (!$readProducts && !$batchPrices) {
                     return $this->reject('403 Forbidden: Aplikasi Resep tidak diizinkan mengubah data atau mengakses rute ini.', 403);
                 }
             }

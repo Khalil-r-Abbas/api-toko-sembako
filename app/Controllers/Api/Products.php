@@ -141,23 +141,49 @@ class Products extends BaseApi
     // POST /api/products/batch-prices
     public function getBatchPrices()
     {
-        $input = $this->getInput();
-        
-        // Validasi input JSON
-        if (!isset($input['names']) || !is_array($input['names']) || empty($input['names'])) {
-            return $this->fail('Format body harus JSON dan menyertakan array "names".', 400);
+        $input = json_decode($this->request->getBody());
+        $names = $input->names ?? null;
+        if (!is_array($names) || count($names) < 1 || count($names) > 50) {
+            return $this->fail('Kirim array "names" berisi 1 sampai 50 nama bahan.', 400);
         }
 
-        $names = $input['names'];
+        foreach ($names as $index => $name) {
+            if (!is_string($name) || trim($name) === '' || mb_strlen(trim($name)) > 150 || str_contains($name, "\0")) {
+                return $this->fail('Setiap nama bahan harus berupa teks sepanjang 1 sampai 150 karakter.', 400);
+            }
+            $names[$index] = trim($name);
+        }
 
-        // Ambil produk sekaligus menggunakan WHERE IN (1x query saja)
-        $products = $this->model->whereIn('name', $names)->findAll();
+        $this->model->select('id, name, price')->groupStart();
+        foreach (array_unique($names) as $name) {
+            $this->model->orLike('name', $name, 'both', null, true);
+        }
+        $products = $this->model->groupEnd()->orderBy('id', 'ASC')->findAll();
+
+        // Satu produk dapat cocok dengan beberapa bahan, misalnya "gula" dan "gula pasir".
+        $data = [];
+        $totalFound = 0;
+        foreach ($names as $name) {
+            $matches = array_values(array_filter($products, static fn ($product) =>
+                mb_stripos($product['name'], $name) !== false
+            ));
+            if ($matches !== []) {
+                $totalFound++;
+            }
+            $data[] = [
+                'ingredient' => $name,
+                'found'      => $matches !== [],
+                'products'   => $matches,
+            ];
+        }
 
         return $this->respond([
-            'status'  => 200,
-            'message' => 'Daftar harga produk',
-            'total'   => count($products),
-            'data'    => $products
+            'status'          => 200,
+            'message'         => 'Pencarian harga bahan berhasil',
+            'total_requested' => count($names),
+            'total_found'     => $totalFound,
+            'total_not_found' => count($names) - $totalFound,
+            'data'            => $data,
         ]);
     }
 }

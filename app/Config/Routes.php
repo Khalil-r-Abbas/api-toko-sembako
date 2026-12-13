@@ -6,6 +6,7 @@ use CodeIgniter\Router\RouteCollection;
 $routes->get('/', 'Home::index');
 
 $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function ($routes) {
+    $routes->post('products/batch-prices', 'Products::getBatchPrices');
     $routes->resource('products', ['except' => 'new,edit']);
 
     // transaksi bersifat immutable: tidak ada update
