@@ -23,3 +23,4 @@ $routes->post('token-manager/generate', 'TokenManager::generate');
 
 $routes->get('bikin-makan', 'BikinMakan::index');
 $routes->get('bikin-makan/cari', 'BikinMakan::cari');
+$routes->get('bikin-makan/resep/(:num)', 'BikinMakan::detail/$1');

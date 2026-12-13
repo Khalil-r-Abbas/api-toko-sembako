@@ -289,11 +289,20 @@ h2 { font-size: 1.6rem; letter-spacing: -.045em; line-height: 1.2; }
 #res-count { font-size: 1.22rem; font-weight: 700; color: var(--ink); margin-bottom: 1rem; }
 .recipe-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 1rem; }
 .recipe-grid .panel { overflow: hidden; display: flex; flex-direction: column; }
+.dish::before {
+    mix-blend-mode: multiply;
+    background-image: url(resep.webp);
+    background-size: 300% 300%;
+    background-position: calc(var(--column) * 50%) calc(var(--row) * 50%);
+}
+.results .retry { display: flex; margin: -2.5rem auto 1rem; }
 .recipe-info { padding: 1.1rem; display: flex; flex-direction: column; flex: 1; }
 .recipe-info h3 { line-height: 1.22; letter-spacing: -.025em; }
 .meta { flex-wrap: wrap; gap: .35rem; margin-top: .55rem; font-size: .82rem; }
 .meta .icon { font-size: 1.1rem; }
-.badge { background: var(--mint); padding: .2rem .55rem; border-radius: 1rem; color: var(--green); }
+.ing small { display: block; font-weight: 400; color: var(--muted); }
+.ing .qty { text-align: right; flex: 0 0 36%; }
+.recipe-info h3, .db, .dh { overflow-wrap: anywhere; }
 .more { margin-top: auto; padding-top: 1rem; justify-content: space-between; }
 .more:hover { text-decoration: underline; }
 dialog {

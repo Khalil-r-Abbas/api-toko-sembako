@@ -2,159 +2,141 @@
 
 namespace App\Libraries;
 
-/**
- * Resep contoh dan pencocokan bahan dengan produk di katalog.
- */
-class RecipeService
+use CodeIgniter\HTTP\Exceptions\HTTPException;
+use RuntimeException;
+
+final class RecipeService
 {
-    /**
-     * Resep yang dikembalikan HARUS memuat semua produk terpilih.
-     * Bila resep masih punya bahan lain yang belum dipilih => complete=false ("Kurang bahan").
-     * Urutan: yang lengkap dulu, lalu yang paling sedikit kurangnya.
-     */
-    public function findByProducts(array $selected): array
-    {
-        $sel = array_values(array_unique(array_map([$this, 'norm'], $selected)));
-        if (! $sel) {
-            return [];
-        }
-
-        $out = [];
-        foreach ($this->all() as $r) {
-            $names = array_map(fn ($i) => $this->norm($i['name']), $r['ingredients']);
-
-            if (array_diff($sel, $names)) {
-                continue; // ada produk terpilih yang tidak ada di resep ini
-            }
-
-            $ingredients = [];
-            $missing     = [];
-            foreach ($r['ingredients'] as $i) {
-                $has = in_array($this->norm($i['name']), $sel, true);
-                if (! $has) {
-                    $missing[] = $i['name'];
-                }
-                $ingredients[] = $i + ['selected' => $has];
-            }
-
-            $out[] = [
-                'id'          => $r['id'],
-                'name'        => $r['name'],
-                'minutes'     => $r['minutes'],
-                'ingredients' => $ingredients,
-                'steps'       => $r['steps'],
-                'missing'     => $missing,
-                'complete'    => $missing === [],
-            ];
-        }
-
-        usort($out, static fn ($a, $b) => count($a['missing']) <=> count($b['missing']));
-
-        return $out;
-    }
-
-    private function norm(string $s): string
-    {
-        $name = mb_strtolower(trim(preg_replace('/\s+/', ' ', $s)));
-        $name = preg_replace('/\s+\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l)$/', '', $name);
-
-        // Hanya padankan varian bahan masak yang dipakai resep contoh.
-        return match ($name) {
-            'garam dapur' => 'garam',
-            'telur ayam kiloan', 'telur ayam' => 'telur',
-            'bawang merah segar' => 'bawang merah',
-            'bawang putih segar' => 'bawang putih',
-            'tomat merah segar' => 'tomat',
-            'cabai keriting merah', 'cabai merah besar', 'cabai rawit merah', 'cabai rawit hijau' => 'cabai',
-            'daging ayam broiler segar', 'filet dada ayam' => 'ayam',
-            'mie instan goreng' => 'mie instan',
-            'tempe kedelai daun (biji)', 'tempe kedelai plastik (biji)' => 'tempe',
-            default => $name,
-        };
-    }
+    private const BASE_URL = 'https://api-resepmakanan-dinda-hsg6gqfeg4bafyha.eastasia-01.azurewebsites.net/api/resep';
 
     public function all(): array
     {
-        return [
-            [
-                'id' => 1, 'name' => 'Nasi Goreng Telur', 'minutes' => 15,
-                'ingredients' => [
-                    ['name' => 'Nasi putih', 'qty' => '2 piring'],
-                    ['name' => 'Telur', 'qty' => '2 butir'],
-                    ['name' => 'Bawang putih', 'qty' => '3 siung'],
-                    ['name' => 'Bawang merah', 'qty' => '4 siung'],
-                    ['name' => 'Kecap manis', 'qty' => '2 sdm'],
-                    ['name' => 'Garam', 'qty' => '1/2 sdt'],
-                    ['name' => 'Minyak goreng', 'qty' => '3 sdm'],
-                ],
-                'steps' => [
-                    'Haluskan bawang putih dan bawang merah, tumis dengan minyak hingga harum.',
-                    'Masukkan telur, orak-arik hingga setengah matang.',
-                    'Tambahkan nasi, kecap manis, dan garam. Aduk rata.',
-                    'Masak 3–4 menit hingga nasi kering dan harum, lalu sajikan.',
-                ],
-            ],
-            [
-                'id' => 2, 'name' => 'Telur Dadar', 'minutes' => 7,
-                'ingredients' => [
-                    ['name' => 'Telur', 'qty' => '3 butir'],
-                    ['name' => 'Garam', 'qty' => '1/4 sdt'],
-                    ['name' => 'Minyak goreng', 'qty' => '2 sdm'],
-                ],
-                'steps' => [
-                    'Kocok telur bersama garam.',
-                    'Panaskan minyak, tuang telur, masak dengan api sedang.',
-                    'Balik saat bagian bawah matang, angkat dan sajikan.',
-                ],
-            ],
-            [
-                'id' => 3, 'name' => 'Mie Goreng Telur', 'minutes' => 12,
-                'ingredients' => [
-                    ['name' => 'Mie instan', 'qty' => '1 bungkus'],
-                    ['name' => 'Telur', 'qty' => '1 butir'],
-                    ['name' => 'Bawang putih', 'qty' => '2 siung'],
-                    ['name' => 'Cabai', 'qty' => '3 buah'],
-                    ['name' => 'Tomat', 'qty' => '1 buah'],
-                    ['name' => 'Kecap manis', 'qty' => '1 sdm'],
-                    ['name' => 'Minyak goreng', 'qty' => '2 sdm'],
-                ],
-                'steps' => [
-                    'Rebus mie setengah matang, tiriskan.',
-                    'Tumis bawang putih dan cabai, masukkan tomat dan telur.',
-                    'Tambahkan mie, bumbu mie, dan kecap. Aduk hingga rata.',
-                ],
-            ],
-            [
-                'id' => 4, 'name' => 'Tumis Tempe Kecap', 'minutes' => 15,
-                'ingredients' => [
-                    ['name' => 'Tempe', 'qty' => '1 papan'],
-                    ['name' => 'Bawang merah', 'qty' => '3 siung'],
-                    ['name' => 'Bawang putih', 'qty' => '2 siung'],
-                    ['name' => 'Cabai', 'qty' => '4 buah'],
-                    ['name' => 'Kecap manis', 'qty' => '3 sdm'],
-                    ['name' => 'Minyak goreng', 'qty' => '3 sdm'],
-                ],
-                'steps' => [
-                    'Potong tempe dadu, goreng hingga kecokelatan.',
-                    'Tumis bawang dan cabai hingga harum.',
-                    'Masukkan tempe dan kecap, aduk hingga bumbu meresap.',
-                ],
-            ],
-            [
-                'id' => 5, 'name' => 'Ayam Goreng Bawang', 'minutes' => 35,
-                'ingredients' => [
-                    ['name' => 'Ayam', 'qty' => '500 g'],
-                    ['name' => 'Bawang putih', 'qty' => '4 siung'],
-                    ['name' => 'Kunyit bubuk', 'qty' => '1/2 sdt'],
-                    ['name' => 'Garam', 'qty' => '1 sdt'],
-                    ['name' => 'Minyak goreng', 'qty' => '200 ml'],
-                ],
-                'steps' => [
-                    'Haluskan bawang putih, campur dengan kunyit dan garam.',
-                    'Lumuri ayam, diamkan 15 menit.',
-                    'Goreng dalam minyak panas hingga matang kecokelatan.',
-                ],
-            ],
+        return cache()->remember('racikrasa_catalog', 300, function () {
+            return $this->summaries($this->request(''));
+        });
+    }
+
+    public function findByProducts(array $products): array
+    {
+        $items = RecipeIngredients::fromProducts($products);
+        if ($items === []) {
+            return [];
+        }
+
+        $rows = $this->request('/rekomendasi-keranjang', ['items' => $items]);
+        return $this->summaries($rows);
+    }
+
+    public function detail(int $id, array $products): array
+    {
+        // Tandai pilihan setelah membaca cache agar pilihan satu pengunjung tidak terbawa ke pengunjung lain.
+        $recipe = cache()->remember('racikrasa_recipe_' . $id, 300, function () use ($id) {
+            $row = $this->request('/' . $id);
+            if (empty($row['judul']) || !is_array($row['bahan'] ?? null) || !is_array($row['langkah'] ?? null)
+                || (int) ($row['id_resep'] ?? 0) !== $id) {
+                throw new RuntimeException('Detail resep tidak valid.');
+            }
+
+            $ingredients = [];
+            foreach ($row['bahan'] as $item) {
+                if (empty($item['nama_bahan'])) {
+                    continue;
+                }
+                $ingredient = [
+                    'name'  => trim($item['nama_bahan']),
+                    'qty'   => trim(($item['jumlah'] ?? '') . ' ' . ($item['satuan'] ?? '')),
+                    'note'  => trim($item['keterangan'] ?? ''),
+                    'group' => trim($item['kategori'] ?? ''),
+                ];
+                if (!in_array($ingredient, $ingredients, true)) {
+                    $ingredients[] = $ingredient;
+                }
+            }
+
+            $steps = $row['langkah'];
+            // Nomor langkah bisa mulai dari 1 lagi pada setiap tahap.
+            $order = count(array_unique(array_column($steps, 'nomor_langkah'))) < count($steps)
+                ? 'id_langkah' : 'nomor_langkah';
+            usort($steps, static fn ($a, $b) => (int) ($a[$order] ?? 0) <=> (int) ($b[$order] ?? 0));
+
+            return [
+                'id'          => $id,
+                'name'        => $row['judul'],
+                'ingredients' => $ingredients,
+                'steps'       => array_values(array_filter(array_column($steps, 'deskripsi'))),
+            ];
+        });
+
+        $selected = RecipeIngredients::fromProducts($products);
+        $missing = [];
+        foreach ($recipe['ingredients'] as $index => $item) {
+            $name = RecipeIngredients::normalize($item['name']);
+            $matched = false;
+            foreach ($selected as $ingredient) {
+                if (str_contains(' ' . $name . ' ', ' ' . $ingredient . ' ')) {
+                    $matched = true;
+                    break;
+                }
+            }
+            $recipe['ingredients'][$index]['selected'] = $matched;
+            if (!$matched) {
+                $missing[] = $item['name'];
+            }
+        }
+        $recipe['missing'] = array_values(array_unique($missing));
+        $recipe['complete'] = $missing === [];
+        return $recipe;
+    }
+
+    private function summaries(array $rows): array
+    {
+        $recipes = [];
+        foreach ($rows as $row) {
+            if (empty($row['id_resep']) || empty($row['judul'])) {
+                throw new RuntimeException('Daftar resep tidak valid.');
+            }
+            $recipes[] = [
+                'id'    => (int) $row['id_resep'],
+                'name'  => trim($row['judul']),
+                'likes' => (int) ($row['jumlah_suka'] ?? 0),
+            ];
+        }
+        return $recipes;
+    }
+
+    private function request(string $path, ?array $body = null): array
+    {
+        $key = env('RECIPE_API_KEY');
+        if (!$key) {
+            throw new RuntimeException('Konfigurasi API resep belum tersedia.');
+        }
+
+        $options = [
+            'headers' => ['X-API-KEY' => $key, 'Accept' => 'application/json'],
+            'allow_redirects' => false,
+            'http_errors' => false,
+            'connect_timeout' => 4,
+            'timeout' => 12,
         ];
+        if ($body !== null) {
+            $options['json'] = $body;
+        }
+
+        try {
+            $response = service('curlrequest')->request($body === null ? 'GET' : 'POST', self::BASE_URL . $path, $options);
+        } catch (HTTPException $e) {
+            throw new RuntimeException('Tidak dapat terhubung ke API resep.', 502, $e);
+        }
+
+        $status = $response->getStatusCode();
+        if ($status === 404 && ctype_digit(ltrim($path, '/'))) {
+            throw new RuntimeException('Resep tidak ditemukan.', 404);
+        }
+
+        $payload = json_decode($response->getBody(), true);
+        if ($status !== 200 || !is_array($payload['data'] ?? null)) {
+            throw new RuntimeException('Respons API resep tidak valid.', $status);
+        }
+        return $payload['data'];
     }
 }
